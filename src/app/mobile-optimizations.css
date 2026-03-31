@@ -1,0 +1,64 @@
+/* Mobile-specific performance optimizations */
+
+/* Reduce layout shifts on mobile */
+@media (max-width: 768px) {
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeSpeed;
+  }
+
+  /* Optimize touch interactions */
+  button, a, [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  /* Reduce animation complexity on mobile */
+  * {
+    will-change: auto !important;
+  }
+
+  /* Only animate critical elements */
+  .animate-critical {
+    will-change: transform, opacity;
+  }
+
+  /* Optimize images for mobile */
+  img {
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: crisp-edges;
+  }
+
+  /* Reduce paint complexity */
+  .card, .product-card {
+    contain: layout style paint;
+  }
+
+  /* Optimize scrolling */
+  .scroll-container {
+    scroll-behavior: auto;
+    overscroll-behavior-y: contain;
+  }
+}
+
+/* Optimize for low-end devices */
+@media (max-width: 640px) {
+  /* Disable expensive animations */
+  .hero-animation,
+  .complex-animation {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* Simplify shadows */
+  .shadow-lg, .shadow-xl {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+
+  /* Reduce backdrop filters */
+  .backdrop-blur, [class*="backdrop-"] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
