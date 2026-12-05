@@ -19,7 +19,7 @@ export const formatDate = (timestamp) => {
     date = new Date(timestamp);
   }
   
-  return date.toLocaleDateString('en-US', DATE_FORMAT_OPTIONS);
+  return date.toLocaleDateString('en-US', { ...DATE_FORMAT_OPTIONS, timeZone: 'Asia/Kolkata' });
 };
 
 export const formatFileSize = (bytes) => {

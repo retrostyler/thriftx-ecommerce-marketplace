@@ -60,6 +60,7 @@ jest.mock('next/link', () => {
 // Mock lucide-react icons
 jest.mock('lucide-react', () => ({
   Star: () => <div data-testid="star" />,
+  ChevronDownIcon: ({ className }) => <div data-testid="chevron-down-icon" className={className} />,
   ChevronDown: ({ className }) => <div data-testid="chevron-down" className={className} />
 }));
 

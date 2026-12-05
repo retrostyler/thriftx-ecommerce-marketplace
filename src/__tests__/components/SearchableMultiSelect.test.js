@@ -108,7 +108,7 @@ describe('SearchableMultiSelect', () => {
     const trigger = screen.getByRole('combobox');
     fireEvent.click(trigger);
 
-    const appleOption = screen.getByText('Apple');
+    const appleOption = screen.getByRole('option', { name: 'Apple' });
     fireEvent.click(appleOption);
 
     expect(mockOnChange).toHaveBeenCalledWith(['Apple']);
@@ -127,7 +127,7 @@ describe('SearchableMultiSelect', () => {
     const trigger = screen.getByRole('combobox');
     fireEvent.click(trigger);
 
-    const appleOption = screen.getByText('Apple');
+    const appleOption = screen.getByRole('option', { name: 'Apple' });
     fireEvent.click(appleOption);
 
     expect(mockOnChange).toHaveBeenCalledWith([]);
@@ -143,7 +143,7 @@ describe('SearchableMultiSelect', () => {
       />
     );
 
-    const removeButton = screen.getByRole('button', { name: /×/ });
+    const removeButton = screen.getByRole('button', { name: /remove apple/i });
     fireEvent.click(removeButton);
 
     expect(mockOnChange).toHaveBeenCalledWith([]);

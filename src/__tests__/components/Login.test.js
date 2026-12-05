@@ -11,7 +11,8 @@ const mockRouter = {
 };
 
 jest.mock('next/navigation', () => ({
-  useRouter: () => mockRouter
+  useRouter: () => mockRouter,
+  useSearchParams: () => new URLSearchParams()
 }));
 
 // Mock Auth Context
@@ -58,9 +59,17 @@ jest.mock('firebase/auth', () => ({
   getAuth: jest.fn(() => ({}))
 }));
 
+jest.mock('../../firebase/config', () => ({ auth: {}, db: {} }));
+jest.mock('firebase/firestore', () => ({
+  doc: jest.fn(() => ({})),
+  getDoc: jest.fn()
+}));
+const { getDoc } = require('firebase/firestore');
+
 describe('Login Component', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    getDoc.mockResolvedValue({ exists: () => true, data: () => ({ role: 'buyer' }) });
     mockUseAuth.mockReturnValue({
       login: mockLogin,
       loginWithGoogle: mockLoginWithGoogle
@@ -147,7 +156,7 @@ describe('Login Component', () => {
       render(<LoginComponent />);
 
       const passwordInput = screen.getByLabelText('Password');
-      const toggleButton = screen.getByRole('button', { name: '' }); // Password toggle button
+      const toggleButton = screen.getByRole('button', { name: /show password/i }); // Password toggle button
 
       // Initially password should be hidden
       expect(passwordInput).toHaveAttribute('type', 'password');
@@ -165,7 +174,7 @@ describe('Login Component', () => {
       const user = userEvent.setup();
       render(<LoginComponent />);
 
-      const toggleButton = screen.getByRole('button', { name: '' });
+      const toggleButton = screen.getByRole('button', { name: /show password/i });
 
       // Initially should show eye icon (password hidden)
       expect(screen.getByTestId('eye-icon')).toBeInTheDocument();
@@ -190,15 +199,10 @@ describe('Login Component', () => {
       mockLogin.mockResolvedValue(mockUserCredential);
 
       // Mock Firestore user data
-      const mockGetDoc = jest.fn().mockResolvedValue({
+      getDoc.mockResolvedValue({
         exists: () => true,
         data: () => ({ role: 'buyer' })
       });
-
-      jest.mock('firebase/firestore', () => ({
-        doc: jest.fn(),
-        getDoc: mockGetDoc
-      }));
 
       render(<LoginComponent />);
 
@@ -227,15 +231,10 @@ describe('Login Component', () => {
       };
       mockLogin.mockResolvedValue(mockUserCredential);
 
-      const mockGetDoc = jest.fn().mockResolvedValue({
+      getDoc.mockResolvedValue({
         exists: () => true,
         data: () => ({ role: 'seller' })
       });
-
-      jest.mock('firebase/firestore', () => ({
-        doc: jest.fn(),
-        getDoc: mockGetDoc
-      }));
 
       render(<LoginComponent />);
 
@@ -256,7 +255,7 @@ describe('Login Component', () => {
   describe('Login Error Handling', () => {
     it('handles login errors gracefully', async () => {
       const user = userEvent.setup();
-      const { toast } = require('react-hot-toast');
+      const toast = require('react-hot-toast');
 
       // Mock a generic login error
       mockLogin.mockRejectedValue(new Error('Login failed'));
@@ -278,7 +277,7 @@ describe('Login Component', () => {
 
     it('handles unverified email scenario', async () => {
       const user = userEvent.setup();
-      const { toast } = require('react-hot-toast');
+      const toast = require('react-hot-toast');
 
       // Mock successful login but unverified email
       const mockUserCredential = {
@@ -341,7 +340,7 @@ describe('Login Component', () => {
 
     it('handles Google sign-in errors gracefully', async () => {
       const user = userEvent.setup();
-      const { toast } = require('react-hot-toast');
+      const toast = require('react-hot-toast');
 
       mockLoginWithGoogle.mockRejectedValue(new Error('Google sign-in failed'));
 

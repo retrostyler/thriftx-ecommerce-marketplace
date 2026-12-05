@@ -26,7 +26,7 @@ const LoginComponent = () => {
   // Helper function to get redirect URL based on user role
   const getRedirectUrl = (userRole) => {
     // If there's a redirect parameter from the request, use it (unless user is a seller/admin)
-    if (redirectParam && !['seller', 'admin', 'superadmin'].includes(userRole)) {
+    if (redirectParam && /^\/(?![\/\\])/.test(redirectParam) && !/[\\\u0000-\u001f]/.test(redirectParam) && !['seller', 'admin', 'superadmin'].includes(userRole)) {
       return redirectParam;
     }
     
@@ -115,8 +115,8 @@ const LoginComponent = () => {
   const handleGoogleSignIn = async () => {
     setLoading(true);
     try {
-      await loginWithGoogle();
-      // AuthContext handles the redirect automatically
+      const result = await loginWithGoogle();
+      if (result?.user) router.push(getRedirectUrl(result.role));
     } catch (error) {
       console.error("Google sign-in error:", error);
       toast.error("Google sign-in failed. Please try again.");
@@ -143,7 +143,7 @@ const LoginComponent = () => {
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
 
           {/* Email */}
           <InputField
@@ -253,6 +253,7 @@ const InputField = ({
       {toggle !== undefined && (
         <button
           type="button"
+          aria-label={(toggle ? "Hide " : "Show ") + label.toLowerCase()}
           onClick={() => setToggle(!toggle)}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-900 dark:hover:text-white"
         >
