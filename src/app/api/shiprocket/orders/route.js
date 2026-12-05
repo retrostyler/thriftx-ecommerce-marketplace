@@ -1,6 +1,8 @@
+import { requireAdmin, apiError } from '@/lib/apiSecurity';
 import { getShiprocketOrders } from '@/utils/shiprocket';
 
 export async function GET(request) {
+  try { await requireAdmin(request); } catch (error) { return apiError(error); }
   try {
     const url = new URL(request.url);
     const params = Object.fromEntries(url.searchParams.entries());

@@ -40,7 +40,7 @@ export const AuthProvider = ({ children }) => {
 
   const setSessionCookie = async (user, role = null) => {
     // Prefer the instance method to avoid importing helpers synchronously
-    const token = await user.getIdToken(true);
+    const tokenResult = await user.getIdTokenResult(true);
 
     let userRole = role;
     if (!userRole) {
@@ -50,11 +50,10 @@ export const AuthProvider = ({ children }) => {
       userRole = userSnap.exists() ? userSnap.data().role : 'buyer';
     }
 
-    const sessionData = {
-      token,
-      role: userRole,
-      email: user.email // Optional: include email for easier debugging
-    };
+    // Client-readable cookie is a navigation hint only; never store bearer credentials here.
+    if (['admin','superadmin'].includes(tokenResult.claims.role)) userRole = tokenResult.claims.role;
+    else if (['admin','superadmin'].includes(userRole)) userRole = 'buyer';
+    const sessionData = { role: userRole };
 
     setCookie('__session', JSON.stringify(sessionData), {
       path: '/',
@@ -74,7 +73,7 @@ export const AuthProvider = ({ children }) => {
     const result = await signInWithEmailAndPassword(authRef.current, email, password);
     const user = result.user;
 
-    if (!user.emailVerified) {
+    if (!user.emailVerified && !user.phoneNumber) {
       await signOut(authRef.current);
       throw { code: "auth/email-not-verified", message: "Please verify your email or phone number" };
     }
@@ -93,46 +92,13 @@ export const AuthProvider = ({ children }) => {
       }
     
     } else {
-       let found = null;
-      try {
-        const usersCol = collection(dbRef.current, 'users');
-        const q = query(usersCol, where('email', '==', user.email));
-        const querySnap = await getDocs(q);
-        if (!querySnap.empty) {
-          // Take the first matching document
-          const docItem = querySnap.docs[0];
-          found = docItem.data();
-        }
-      } catch (e) {
-        console.warn('Error querying users by email:', e);
-      }
-
-       if (found) {
-        role = found.role || (email === 'admin@thriftx.com' ? 'superadmin' : 'buyer');
-        // Block login for pending sellers
-        if (role === 'seller_pending') {
-          await signOut(authRef.current);
-          throw { code: "auth/seller-pending-approval", message: "Your seller account is pending admin approval. Please check back soon!" };
-        }
-        // Merge existing fields into a doc for the current uid but ensure
-        // role is written explicitly last.
-        await setDocFn(userRef, {
-          ...found,
-          name: found.name || user.displayName || 'Unknown User',
-          email: user.email,
-          createdAt: found.createdAt || new Date(),
-          role,
-        });
-      } else {
-        role = email === 'admin@thriftx.com' ? 'superadmin' : 'buyer';
-        await setDocFn(userRef, {
-          name: user.displayName || 'Unknown User',
-          email: user.email,
-          role,
-          createdAt: new Date()
-        });
-      }
+      role = 'buyer';
+      await setDocFn(userRef, { uid: user.uid, name: user.displayName || 'Unknown User', email: user.email,
+        role, createdAt: new Date() });
     }
+    const claims = (await user.getIdTokenResult(true)).claims;
+    if (['admin','superadmin'].includes(claims.role)) role = claims.role;
+    else if (['admin','superadmin'].includes(role)) role = 'buyer';
 
     await setSessionCookie(user, role);
     return result;
@@ -156,46 +122,14 @@ export const AuthProvider = ({ children }) => {
 
       let role = 'buyer';
       if (!userSnap.exists()) {
-        // Try to find a pre-existing account by email (e.g., the user
-        // registered via email/phone earlier). If found, reuse that role.
-        let found = null;
-        try {
-          const usersCol = collection(dbRef.current, 'users');
-          const q = query(usersCol, where('email', '==', user.email));
-          const querySnap = await getDocs(q);
-          if (!querySnap.empty) {
-            const docItem = querySnap.docs[0];
-            found = docItem.data();
-          }
-        } catch (e) {
-          console.warn('Error querying users by email (google login):', e);
-        } 
-        if (found) {
-          role = found.role || role;
-          await setDocFn(userRef, {
-            ...found,
-            uid: user.uid,
-            name: found.name || user.displayName || '',
-            email: user.email,
-            createdAt: found.createdAt || serverTimestamp(),
-            provider: 'google',
-            emailVerified: user.emailVerified,
-            role,
-          });
-        } else {
-          await setDocFn(userRef, {
-            uid: user.uid,
-            name: user.displayName || 'Unknown User',
-            email: user.email,
-            role,
-            createdAt: serverTimestamp(),
-            provider: 'google',
-            emailVerified: user.emailVerified,
-          });
-        }
+        await setDocFn(userRef, { uid: user.uid, name: user.displayName || 'Unknown User', email: user.email,
+          role, createdAt: serverTimestamp(), provider: 'google', emailVerified: user.emailVerified });
       } else {
         role = userSnap.data().role;
       }
+      const claims = (await user.getIdTokenResult(true)).claims;
+      if (['admin','superadmin'].includes(claims.role)) role = claims.role;
+      else if (['admin','superadmin'].includes(role)) role = 'buyer';
 
       if (role === 'seller_pending') {
         const { signOut } = await import('firebase/auth');
@@ -242,7 +176,7 @@ export const AuthProvider = ({ children }) => {
       // (Optional) You can use toast instead of alert for better UX
       alert(`Verification email sent to ${email}. Please check your inbox.`);
 
-      const role = userData?.role ?? (email === "admin@thriftx.com" ? "superadmin" : "buyer");
+      const role = userData?.role === "seller" ? "seller_pending" : "buyer";
 
       await setDoc(doc(dbRef.current, "users", user.uid), {
         ...userData,
@@ -278,7 +212,7 @@ export const AuthProvider = ({ children }) => {
         const { signInWithPhoneNumber } = await import('firebase/auth');
         const confirmation = await signInWithPhoneNumber(authRef.current, formattedPhoneNumber, recaptchaVerifierRef.current);
         toast.success("OTP has been sent.");
-        console.log("confirmation : ", confirmation);
+
         return confirmation;
       }
     } catch (error) {
@@ -313,7 +247,10 @@ export const AuthProvider = ({ children }) => {
     const { doc, getDoc } = await import('firebase/firestore');
     const userDoc = await getDoc(doc(dbRef.current, 'users', uid));
     if (userDoc.exists()) {
-      const profileData = userDoc.data();
+      const profileData = { ...userDoc.data() };
+      const claims = (await authRef.current.currentUser.getIdTokenResult()).claims;
+      if (['admin','superadmin'].includes(claims.role)) profileData.role = claims.role;
+      else if (['admin','superadmin'].includes(profileData.role)) profileData.role = 'buyer';
       setUserProfile(profileData);
       return profileData;
     }

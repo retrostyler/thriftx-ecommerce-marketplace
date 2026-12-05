@@ -1,31 +1,12 @@
 import { trackShipment } from '@/utils/shiprocket';
-
+import { actorFor, apiError, ApiError, orderFor } from '@/lib/apiSecurity';
 export async function GET(request) {
   try {
-    const url = new URL(request.url);
-    const awb_code = url.searchParams.get('awb_code');
-
-    if (!awb_code) {
-      return Response.json(
-        { error: 'awb_code parameter is required' },
-        { status: 400 }
-      );
-    }
-
-    const tracking = await trackShipment(awb_code);
-
-    return Response.json({
-      success: true,
-      data: tracking
-    });
-
-  } catch (error) {
-    console.error('Error tracking shipment:', error);
-
-    return Response.json({
-      success: false,
-      error: 'Unable to track shipment',
-      data: null
-    }, { status: 500 });
-  }
+    const actor = await actorFor(request);
+    const params = new URL(request.url).searchParams;
+    const shipment = await orderFor(actor, params.get('orderId'));
+    if (!shipment.awb) throw new ApiError(409, 'Tracking not available yet');
+    const tracking = await trackShipment(shipment.awb);
+    return Response.json({ success: true, data: tracking });
+  } catch (error) { return apiError(error); }
 }

@@ -1,5 +1,7 @@
 "use client";
 
+
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 // Removed styled-components import
@@ -465,7 +467,7 @@ const AddProductComponent = () => {
       });
       formData.append('userId', currentUser.uid);
 
-      const res = await fetch('/api/upload-images', {
+      const res = await authenticatedFetch('/api/upload-images', {
         method: 'POST',
         body: formData,
       });

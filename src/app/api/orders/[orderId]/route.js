@@ -1,14 +1,16 @@
 
 
 import { getAdminDb } from "@/lib/firebaseAdmin";
+import { actorFor, apiError } from "@/lib/apiSecurity";
+import { ownsOrder, validId } from "@/lib/securityCore";
 
 export async function GET(request, { params }) {
-  const adminDb = getAdminDb();
-
   try {
-    const { orderId } = params;
+    const actor = await actorFor(request);
+    const adminDb = getAdminDb();
+    const { orderId } = await params;
 
-    if (!orderId) {
+    if (!validId(orderId)) {
       return Response.json(
         { error: "orderId is required" },
         { status: 400 }
@@ -17,7 +19,7 @@ export async function GET(request, { params }) {
 
     const orderDoc = await adminDb.collection("orders").doc(orderId).get();
 
-    if (!orderDoc.exists) {
+    if (!orderDoc.exists || !ownsOrder(actor, orderDoc.data())) {
       return Response.json(
         { error: "Order not found" },
         { status: 404 }
@@ -37,15 +39,6 @@ export async function GET(request, { params }) {
     });
 
   } catch (error) {
-    console.error("Error fetching order:", error);
-
-    return Response.json(
-      {
-        success: false,
-        error: "Failed to fetch order",
-        message: error.message,
-      },
-      { status: 500 }
-    );
+    return apiError(error);
   }
 }

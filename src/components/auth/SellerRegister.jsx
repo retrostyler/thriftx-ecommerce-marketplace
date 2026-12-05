@@ -26,7 +26,7 @@ import {
     GoogleAuthProvider, 
     signInWithPopup,
     sendEmailVerification, 
-    signInWithEmailAndPassword
+    signInWithEmailAndPassword, signOut
 } from "firebase/auth";
 import { auth, db } from "@/firebase/config";
 import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "../ui/input-otp";
@@ -185,19 +185,17 @@ const SellerRegister = () => {
   name: formData.name.trim(),
   storeName: formData.storeName.trim(),
   phoneNumber: formData.phoneNumber,
-  role: "seller",
+  role: "seller_pending",
   location: formData.location.trim(),
-  approved: false,                 
-  shiprocketPickupLocation: null,  
-  shiprocketPickupCreated: false,
   favoriteStyles: formData.favoriteStyles.trim(),
   sustainabilityGoals: formData.sustainabilityGoals.trim(),
   createdAt: new Date().toISOString(),
 });
 
 
-                    toast.success("Phone verified successfully! Welcome to ThriftX 🎉");
-                    router.push("/seller/dashboard");
+                    await signOut(auth);
+                    toast.success("Seller application submitted for approval.");
+                    router.push("/login");
                 } catch (error) {
                     console.log("error while verifying phone number: ", error);
                 }
@@ -239,7 +237,7 @@ const SellerRegister = () => {
             uid: user.uid,
             name: user.displayName || "",
             email: user.email,
-            role: "seller",
+            role: "seller_pending",
             location: "",
             favoriteStyles: "",
             sustainabilityGoals: "",
@@ -248,8 +246,12 @@ const SellerRegister = () => {
           });
         }
     
-        toast.success(`Welcome, ${user.displayName || "Seller"}! `);
-        router.push("/seller/dashboard");
+        if (!userSnap.exists() || userSnap.data().role === "seller_pending") {
+          await signOut(auth);
+          toast.success("Seller application submitted for approval.");
+          router.push("/login");
+        } else if (userSnap.data().role === "seller") router.push("/seller/dashboard");
+        else toast.error("Existing account is not an approved seller; contact support.");
       } catch (error) {
         console.error("Google sign-in error:", error);
         toast.error("Google Sign-In failed. Try again.");
