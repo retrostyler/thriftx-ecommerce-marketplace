@@ -1,199 +1,74 @@
-import { getAdminDb } from "@/lib/firebaseAdmin";
-import { NextResponse } from "next/server";
+import Razorpay from 'razorpay';
+import { getAdminDb } from '@/lib/firebaseAdmin';
+import { actorFor, apiError, ApiError, readJson } from '@/lib/apiSecurity';
+import { paymentSignatureValid, paymentMatches, validId } from '@/lib/securityCore';
+import { createShiprocketOrderWithMetadata, checkShiprocketServiceability, assignCourierAndGenerateAWB } from '@/lib/shipping/shiprocket/shiprocketHelpers';
 
-import {
-  createShiprocketOrderWithMetadata,
-  checkShiprocketServiceability,
-  assignCourierAndGenerateAWB,
-} from "../../../../lib/shipping/shiprocket/shiprocketHelpers";
-
-
-function groupItemsBySeller(items) {
-  const grouped = {};
-  for (const item of items) {
-    if (!grouped[item.sellerId]) grouped[item.sellerId] = [];
-    grouped[item.sellerId].push(item);
-  }
-  return grouped;
-}
-
-function calculateShipmentWeight(items) {
-  const BASE_WEIGHT = 0.5;
-  const EXTRA_PER_ITEM = 0.5;
-  if (items.length <= 1) return BASE_WEIGHT;
-  return BASE_WEIGHT + (items.length - 1) * EXTRA_PER_ITEM;
-}
-
-function generateSubOrderId(orderId, index) {
-  const suffix = String.fromCharCode(65 + index);
-  return `${orderId}-${suffix}`;
-}
-
-
-function pickCheapestCourier(couriers = []) {
-  if (!couriers.length) return null;
-
-  return couriers.reduce((cheapest, current) => {
-    if (!cheapest) return current;
-    return current.rate < cheapest.rate ? current : cheapest;
-  }, null);
-}
-
-
-export async function POST(req) {
-  const db = getAdminDb();
-
+export async function POST(request) {
   try {
-    const { orderData } = await req.json();
-
-    if (!orderData?.orderNumber) {
-      return NextResponse.json(
-        { error: "orderNumber missing" },
-        { status: 400 }
-      );
-    }
-
-    const mainOrderId = orderData.orderNumber;
-    const orderRef = db.collection("orders").doc(mainOrderId);
-
-    try {
-      await db.runTransaction(async (tx) => {
-        const existingOrder = await tx.get(orderRef);
-        if (existingOrder.exists) return;
-
-        for (const item of orderData.items) {
-          const productRef = db.collection("products").doc(item.productId);
-          const productSnap = await tx.get(productRef);
-
-          if (!productSnap.exists) {
-            throw new Error(`Product not found: ${item.productId}`);
-          }
-
-          const { stock } = productSnap.data();
-          if (stock < item.quantity) {
-            throw new Error(
-              `Sold out: ${item.productName || item.productId}`
-            );
-          }
-
-          tx.update(productRef, { stock: stock - item.quantity });
-        }
-
-        tx.set(orderRef, {
-          ...orderData,
-          payment_status: "paid",
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        });
-      });
-    } catch (err) {
-      return NextResponse.json(
-        { error: err.message || "Item sold out" },
-        { status: 409 }
-      );
-    }
-
-
-    const grouped = groupItemsBySeller(orderData.items);
-    let index = 0;
-    const shipments = [];
-
-    for (const sellerId of Object.keys(grouped)) {
-      const items = grouped[sellerId];
-      const subOrderId = generateSubOrderId(mainOrderId, index);
-      const weight = calculateShipmentWeight(items);
-
-      const sellerSnap = await db.collection("users").doc(sellerId).get();
-      if (!sellerSnap.exists) {
-        throw new Error(`Seller not found: ${sellerId}`);
+    const actor = await actorFor(request);
+    const db = getAdminDb();
+    const { razorpay_order_id: gatewayId, razorpay_payment_id: paymentId, razorpay_signature: signature } = await readJson(request);
+    if (!validId(gatewayId) || !validId(paymentId)) throw new ApiError(400, 'Invalid payment identifiers');
+    const intentRef = db.collection('payment_intents').doc(gatewayId);
+    const snap = await intentRef.get();
+    const intent = snap.data();
+    if (!intent || intent.buyerId !== actor.uid) throw new ApiError(404, 'Payment intent not found');
+    if (!paymentSignatureValid(intent.gatewayOrderId, paymentId, signature, process.env.RAZORPAY_KEY_SECRET))
+      throw new ApiError(400, 'Invalid payment signature');
+    const gateway = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
+    const payment = await gateway.payments.fetch(paymentId);
+    if (!paymentMatches(payment, intent)) throw new ApiError(409, 'Payment not confirmed as captured for this order');
+    const orderRef = db.collection('orders').doc(intent.orderNumber);
+    const paymentRef = db.collection('verified_payments').doc(paymentId);
+    const outcome = await db.runTransaction(async tx => {
+      const [fresh, existing, used] = await Promise.all([tx.get(intentRef), tx.get(orderRef), tx.get(paymentRef)]);
+      if (existing.exists) {
+        if (existing.data().razorpay_payment_id !== paymentId || existing.data().buyerId !== actor.uid)
+          throw new ApiError(409, 'Order already exists');
+        return 'existing';
       }
-
-      const seller = sellerSnap.data();
-
-      console.log(' Seller data:', {
-        sellerId,
-        hasShiprocketPickupLocation: !!seller.shiprocketPickupLocation,
-        pickupLocation: seller.shiprocketPickupLocation
-      });
-
-      if (!seller.shiprocketPickupLocation) {
-        console.error(`Seller ${sellerId} missing shiprocketPickupLocation`);
-        throw new Error(
-          `Shiprocket pickup not registered for seller ${sellerId}`
-        );
+      if (used.exists && used.data().gatewayOrderId !== gatewayId) throw new ApiError(409, 'Payment already used');
+      if (!fresh.exists || fresh.data().buyerId !== actor.uid) throw new ApiError(404, 'Payment intent not found');
+      const refs = intent.items.map(item => db.collection('products').doc(item.productId));
+      const products = await Promise.all(refs.map(ref => tx.get(ref)));
+      if (products.some((p,i) => !p.exists || !Number.isSafeInteger(p.data().stock) || p.data().stock < intent.items[i].quantity ||
+         p.data().sellerId !== intent.items[i].sellerId || p.data().approvalStatus !== 'approved' || p.data().isLive !== true)) {
+        tx.set(paymentRef, { gatewayOrderId: gatewayId, orderNumber: intent.orderNumber, state: 'refund_review', updatedAt: new Date() });
+        tx.update(intentRef, { state: 'refund_review', paymentId, updatedAt: new Date() });
+        return 'refund_review';
       }
-
-  
-
-      await createShiprocketOrderWithMetadata(
-        {
-          orderId: subOrderId,
-          orderNumber: subOrderId,
-          buyerId: orderData.buyerId,
-          shippingAddress: orderData.shippingAddress,
-          items,
-          total: items.reduce(
-            (sum, i) => sum + i.price * i.quantity,
-            0
-          ),
-          weight,
-        },
-        {
-          uid: sellerId,
-          shiprocketPickupLocation: seller.shiprocketPickupLocation,
-          email: seller.email,
-          fullName: seller.name,
-        }
-      );
-
-      const couriers = await checkShiprocketServiceability({
-        pickupPincode: seller.pickupPincode,
-        deliveryPincode: orderData.shippingAddress.zipCode,
-        weight,
-        cod: false, 
-      });
-
-      const selectedCourier = pickCheapestCourier(couriers);
-      if (!selectedCourier) {
-        throw new Error(
-          `No courier available for shipment ${subOrderId}`
-        );
-      }
-
-      console.log(
-        "[SHIPROCKET] Selected courier:",
-        selectedCourier.courier_name,
-        "Rate:",
-        selectedCourier.rate
-      );
-
-      assignCourierAndGenerateAWB({
-        orderId: subOrderId,
-        courier_id: selectedCourier.courier_company_id,
-      }).catch((err) => {
-        console.error(
-          "[SHIPROCKET][AWB FAILED]",
-          subOrderId,
-          err.message
-        );
-      });
-
-      shipments.push(subOrderId);
-      index++;
-    }
-
-    return NextResponse.json({
-      success: true,
-      orderId: mainOrderId,
-      shipments,
-      redirectUrl: `/payment-success?orderId=${mainOrderId}`,
+      if (fresh.data().state === 'refund_review') return 'refund_review';
+      products.forEach((p,i) => tx.update(refs[i], { stock: p.data().stock - intent.items[i].quantity }));
+      const { state, gatewayOrderId, amount, createdAt, ...order } = intent;
+      tx.create(orderRef, { ...order, payment_status: 'paid', razorpay_order_id: gatewayId,
+        razorpay_payment_id: paymentId, shipping_status: 'processing', createdAt: new Date(), updatedAt: new Date() });
+      tx.create(paymentRef, { gatewayOrderId: gatewayId, orderNumber: intent.orderNumber, state: 'verified', createdAt: new Date() });
+      tx.update(intentRef, { state: 'verified', paymentId, updatedAt: new Date() });
+      return 'created';
     });
-
-  } catch (err) {
-    console.error("VERIFY PAYMENT ERROR:", err);
-    return NextResponse.json(
-      { error: err.message || "Internal server error" },
-      { status: 500 }
-    );
-  }
+    if (outcome === 'refund_review') throw new ApiError(409, 'Payment captured but stock unavailable. Contact support for refund review.');
+    const subOrderId = intent.orderNumber + '-A';
+    // Only the transaction winner starts fulfillment; failures require reconciliation, never a second automatic shipment.
+    if (outcome === 'created') {
+      try {
+        const seller = (await db.collection('users').doc(intent.sellerId).get()).data();
+        if (!seller?.shiprocketPickupLocation) throw new Error('Pickup unavailable');
+        const weight = 0.5 * intent.items.reduce((sum,i) => sum + i.quantity,0);
+        await createShiprocketOrderWithMetadata({ orderId: subOrderId, orderNumber: subOrderId,
+          buyerId: actor.uid, shippingAddress: intent.shippingAddress, items: intent.items,
+          total: intent.subtotal, weight }, { uid: intent.sellerId, shiprocketPickupLocation: seller.shiprocketPickupLocation,
+          email: seller.email, fullName: seller.name });
+        const couriers = await checkShiprocketServiceability({ pickupPincode: seller.pickupPincode || seller.pickupAddress?.pincode,
+          deliveryPincode: intent.shippingAddress.zipCode, weight, cod: false });
+        const courier = Array.isArray(couriers) && couriers.filter(c => Number.isFinite(Number(c.rate))).sort((a,b) => Number(a.rate)-Number(b.rate))[0];
+        if (!courier) throw new Error('No courier');
+        await assignCourierAndGenerateAWB({ orderId: subOrderId, courier_id: courier.courier_company_id });
+        await orderRef.update({ shipping_status: 'shipment_created', updatedAt: new Date() });
+      } catch {
+        await orderRef.update({ shipping_status: 'manual_review', updatedAt: new Date() });
+      }
+    }
+    return Response.json({ success: true, orderId: intent.orderNumber, redirectUrl: '/orders/' + intent.orderNumber });
+  } catch (error) { return apiError(error); }
 }

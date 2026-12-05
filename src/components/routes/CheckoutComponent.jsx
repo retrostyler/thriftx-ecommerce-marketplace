@@ -1,5 +1,7 @@
 "use client";
 
+
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -230,36 +232,24 @@ console.log('==================================');
 
   const sellerId = cartItems.length > 0 ? cartItems[0].sellerId : null;
 
-  const handleRazorpayPayment = async (orderData, onSuccess) => {
+  const handleRazorpayPayment = async (orderData, onSuccess, onDismiss) => {
     if (!window.Razorpay) {
-      toast.error("Razorpay SDK not loaded");
-      return;
+      throw new Error("Razorpay SDK not loaded");
     }
 
-    const res = await fetch("/api/razorpay/create-order", {
+    const res = await authenticatedFetch("/api/razorpay/create-order", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-  total_amount: orderData.total,  
-  subtotal: orderData.subtotal,
-  tax_amount: orderData.tax,
-  delivery_fee: orderData.shipping,
-  receipt: orderData.orderNumber,
-  notes: {
-    buyerId: orderData.buyerId,
-    orderNumber: orderData.orderNumber,
-  },
-}),
+      body: JSON.stringify(orderData),
 
     });
 
     const json = await res.json();
     if (!res.ok || !json.success) {
-      toast.error("Failed to start payment. Try again.");
-      return;
+      throw new Error(json.message || "Failed to start payment. Try again.");
     }
 
-    const { order } = json;
+    const { order, orderNumber } = json;
 
     const options = {
       key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
@@ -267,7 +257,7 @@ console.log('==================================');
       amount: order.amount,
       currency: order.currency,
       name: "ThriftX",
-      description: `Order ${orderData.orderNumber}`,
+      description: `Order ${orderNumber}`,
       handler: async function (response) {
         await onSuccess(response, order);
       },
@@ -277,6 +267,7 @@ console.log('==================================');
         contact: orderData.user.phone || "",
       },
       theme: { color: "#6366f1" },
+      modal: { ondismiss: onDismiss },
     };
 
     const rzp = new window.Razorpay(options);
@@ -366,19 +357,18 @@ console.log('==================================');
         
       };
 
-      await new Promise((resolve) => {
+      await new Promise((resolve, reject) => {
         handleRazorpayPayment(
           orderData,
           async (razorpayResponse, razorpayOrder) => {
             try {
-              const verifyRes = await fetch("/api/razorpay/verify-payment", {
+              const verifyRes = await authenticatedFetch("/api/razorpay/verify-payment", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                   razorpay_order_id: razorpayResponse.razorpay_order_id,
                   razorpay_payment_id: razorpayResponse.razorpay_payment_id,
                   razorpay_signature: razorpayResponse.razorpay_signature,
-                  orderData,
                 }),
               });
 
@@ -388,7 +378,7 @@ console.log('==================================');
                 console.error("Payment verification failed:", verifyJson);
                 
                 if (verifyRes.status === 409) {
-                  setSoldOutMessage(verifyJson?.error || "Item just sold out. Your payment has been successful and will be refunded shortly.");
+                  setSoldOutMessage(verifyJson?.error || "Order could not be confirmed. Contact support if money was deducted.");
                   setShowSoldOutModal(true);
                 } else {
                   toast.error(
@@ -415,12 +405,13 @@ console.log('==================================');
             } catch (err) {
               console.error("Error verifying payment:", err);
               toast.error(
-                "Payment succeeded but order setup failed. Contact support."
+                "Payment status could not be confirmed. Contact support before retrying."
               );
               resolve();
             }
-          }
-        );
+          },
+          resolve
+        ).catch(reject);
       });
     } catch (error) {
       console.error("Order submission error:", error);
@@ -507,7 +498,7 @@ console.log('==================================');
               
               <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-lg p-4 mb-6">
                 <p className="text-sm text-blue-800 dark:text-blue-200">
-                  <strong>What happens next?</strong> Your payment has been successfully processed. If funds were deducted, they will be automatically refunded to your account within 5-7 business days.
+                  <strong>What happens next?</strong> If funds were deducted, contact support for payment reconciliation and refund review.
                 </p>
               </div>
 
