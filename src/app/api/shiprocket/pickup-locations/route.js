@@ -1,16 +1,13 @@
+import { requireAdmin, apiError } from '@/lib/apiSecurity';
 import { getPickupLocations } from '@/utils/shiprocket';
 
 export async function GET(request) {
+  try { await requireAdmin(request); } catch (error) { return apiError(error); }
   try {
-    console.log('=== TESTING SHIPROCKET PICKUP LOCATIONS ===');
     const pickupLocations = await getPickupLocations();
 
-    console.log('Raw pickup locations from ShipRocket:', JSON.stringify(pickupLocations, null, 2));
-    console.log('Number of locations:', pickupLocations.length);
 
     if (pickupLocations.length > 0) {
-      console.log('First location structure:', JSON.stringify(pickupLocations[0], null, 2));
-      console.log('pickup_location field:', pickupLocations[0].pickup_location);
     }
 
     return Response.json({

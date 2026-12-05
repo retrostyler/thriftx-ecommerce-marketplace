@@ -1,5 +1,7 @@
 "use client";
 
+
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { doc, getDoc, onSnapshot } from "firebase/firestore";
@@ -57,7 +59,7 @@ const handleDownloadInvoice = async () => {
   try {
     toast.loading("Preparing invoice...");
 
-    const res = await fetch("/api/shiprocket/get-label", {
+    const res = await authenticatedFetch("/api/shiprocket/get-label", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ orderId: `${orderId}-A` }),
@@ -153,7 +155,7 @@ const handleDownloadInvoice = async () => {
     <button
       onClick={async () => {
         try {
-          const res = await fetch(
+          const res = await authenticatedFetch(
             "/api/shiprocket/get-awb",
             {
               method: "POST",

@@ -35,3 +35,14 @@ export async function readJson(request, maxBytes = 65536) {
   try { const value = JSON.parse(raw); if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error(); return value; }
   catch { throw new ApiError(400, 'Invalid JSON'); }
 }
+
+export async function limitActor(actor, action, maximum, windowMs) {
+  const now = Date.now(), window = Math.floor(now / windowMs);
+  const ref = getAdminDb().collection('api_rate_limits').doc(actor.uid + '_' + action + '_' + window);
+  await getAdminDb().runTransaction(async tx => {
+    const snapshot = await tx.get(ref);
+    const count = snapshot.data()?.count || 0;
+    if (count >= maximum) throw new ApiError(429, 'Too many requests; try again shortly');
+    tx.set(ref, { count: count + 1, expiresAt: new Date((window + 2) * windowMs) });
+  });
+}

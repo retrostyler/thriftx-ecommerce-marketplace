@@ -1,44 +1,15 @@
-import { NextResponse } from "next/server";
-import { getShiprocketLabelForOrder } from
-  "../../../../lib/shipping/shiprocket/getLabelForOrder";
-
-export async function POST(req) {
+import { actorFor, apiError, readJson, orderFor, ApiError } from '@/lib/apiSecurity';
+import { getShiprocketLabelForOrder } from '@/lib/shipping/shiprocket/getLabelForOrder';
+export async function POST(request) {
   try {
-    const { orderId } = await req.json();
-
-    if (!orderId) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "orderId required",
-        },
-        { status: 400 }
-      );
+    const actor = await actorFor(request);
+    const { orderId } = await readJson(request);
+    const shipment = await orderFor(actor, orderId);
+    if (!actor.admin && shipment.sellerId !== actor.uid) {
+      if (!shipment.invoiceUrl) throw new ApiError(409, 'Invoice not available yet');
+      return Response.json({ success: true, invoiceUrl: shipment.invoiceUrl });
     }
-    
-    const {
-      labelUrl,
-      invoiceUrl,
-      manifestUrl,
-      cached,
-    } = await getShiprocketLabelForOrder(orderId);
-
-    return NextResponse.json({
-      success: true,
-      labelUrl,
-      invoiceUrl,
-      manifestUrl,
-      cached,
-    });
-  } catch (err) {
-    console.error("[SHIPROCKET][LABEL+INVOICE+MANIFEST ERROR]", err);
-
-    return NextResponse.json(
-      {
-        success: false,
-        error: err.message || "Documents not ready yet",
-      },
-      { status: 500 }
-    );
-  }
+    const result = await getShiprocketLabelForOrder(orderId);
+    return Response.json({ success: true, ...result });
+  } catch (error) { return apiError(error); }
 }

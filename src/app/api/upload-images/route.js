@@ -1,65 +1,33 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { storage } from '@/firebase/config';
-import { v4 as uuidv4 } from 'uuid';
-
+import { getStorage } from 'firebase-admin/storage';
+import { getAdminDb } from '@/lib/firebaseAdmin';
+import { actorFor, apiError, ApiError, limitActor } from '@/lib/apiSecurity';
 export async function POST(request) {
   try {
-    const formData = await request.formData();
-    const files = formData.getAll('images'); // Expect images as array
-
-    if (!files || files.length === 0) {
-      return NextResponse.json({ error: 'No images provided' }, { status: 400 });
+    const actor = await actorFor(request);
+    const db = getAdminDb();
+    const profile = (await db.collection('users').doc(actor.uid).get()).data();
+    if (!actor.admin && profile?.role !== 'seller') throw new ApiError(403, 'Seller access required');
+    await limitActor(actor, 'image_upload', 10, 60000);
+    if (Number(request.headers.get('content-length')) > 26 * 1024 * 1024) throw new ApiError(413, 'Upload too large');
+    const form = await request.formData();
+    const uploads = form.getAll('images');
+    if (!uploads.length || uploads.length > 5 || uploads.some(f => typeof f === 'string' || !['image/jpeg','image/png','image/webp'].includes(f.type) || f.size > 5 * 1024 * 1024))
+      throw new ApiError(400, 'Upload 1–5 JPEG, PNG or WebP images, each at most 5 MB');
+    if (!process.env.FIREBASE_STORAGE_BUCKET) throw new ApiError(503, 'Image storage not configured');
+    const bucket = getStorage().bucket(process.env.FIREBASE_STORAGE_BUCKET);
+    const images = await Promise.all(uploads.map(async f => {
+      try { return await sharp(Buffer.from(await f.arrayBuffer()), { limitInputPixels: 20000000 }).resize(800,800,{fit:'inside',withoutEnlargement:true}).webp({quality:80}).toBuffer(); }
+      catch { throw new ApiError(400,'Invalid image'); }
+    }));
+    const urls = [];
+    for (const image of images) {
+      const path = 'products/' + actor.uid + '/' + randomUUID() + '.webp';
+      const token = randomUUID();
+      await bucket.file(path).save(image, { resumable: false, metadata: { contentType:'image/webp', metadata:{ firebaseStorageDownloadTokens: token } } });
+      urls.push('https://firebasestorage.googleapis.com/v0/b/' + encodeURIComponent(bucket.name) + '/o/' + encodeURIComponent(path) + '?alt=media&token=' + token);
     }
-
-    if (files.length > 5) {
-      return NextResponse.json({ error: 'Maximum 5 images allowed' }, { status: 400 });
-    }
-
-    const processedUrls = [];
-
-    // Extract userId from formData (send it from client for path)
-    const userId = formData.get('userId');
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID required' }, { status: 400 });
-    }
-
-    for (const file of files) {
-      if (!(file instanceof File) || !file.type.startsWith('image/')) {
-        return NextResponse.json({ error: 'Invalid file type' }, { status: 400 });
-      }
-
-      // Convert file to buffer
-      const arrayBuffer = await file.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
-
-      // Process image with Sharp
-      const processedBuffer = await sharp(buffer)
-        .resize(800, 800, {
-          fit: sharp.fit.inside, // Maintain aspect ratio
-          withoutEnlargement: true, // Don't enlarge smaller images
-        })
-        .webp({ // Convert to webp for better compression
-          quality: 80, // 80% quality for good balance
-        })
-        .toBuffer();
-
-      // Upload to Firebase Storage
-      const imageRef = ref(storage, `products/${userId}/processed-${uuidv4()}.webp`);
-      await uploadBytes(imageRef, processedBuffer, {
-        contentType: 'image/webp',
-      });
-
-      // Get download URL
-      const url = await getDownloadURL(imageRef);
-      processedUrls.push(url);
-    }
-
-    return NextResponse.json({ urls: processedUrls });
-
-  } catch (error) {
-    console.error('Image processing error:', error);
-    return NextResponse.json({ error: 'Image processing failed' }, { status: 500 });
-  }
+    return Response.json({ urls });
+  } catch (error) { return apiError(error); }
 }

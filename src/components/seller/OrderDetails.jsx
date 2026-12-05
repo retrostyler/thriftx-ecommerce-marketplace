@@ -1,5 +1,7 @@
 "use client";
 
+
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import React, { useEffect, useState, Fragment } from 'react';
 import Link from 'next/link';
 import { onSnapshot } from 'firebase/firestore';
@@ -88,8 +90,9 @@ const formatDate = (timestamp) => {
   const handleStatusChange = async (newStatus) => {
     if (!order) return;
     try {
-      const orderRef = doc(db, "shiprocket_shipments", orderId);
-      await updateDoc(orderRef, { status: newStatus });
+      const parentOrderId = orderId.replace(/-[A-Z]$/, "");
+      const orderRef = doc(db, "orders", parentOrderId);
+      await updateDoc(orderRef, { status: newStatus, updatedAt: new Date() });
       setOrder(prev => ({ ...prev, status: newStatus }));
       toast.success('Order status updated!');
     } catch (error) {
@@ -105,7 +108,7 @@ const formatDate = (timestamp) => {
     }
 
     try {
-      const response = await fetch('/api/shiprocket/cancel', {
+      const response = await authenticatedFetch('/api/shiprocket/cancel', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -138,7 +141,7 @@ const formatDate = (timestamp) => {
   try {
     toast.loading("Preparing shipping label...");
 
-    const res = await fetch("/api/shiprocket/get-label", {
+    const res = await authenticatedFetch("/api/shiprocket/get-label", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ orderId }),
@@ -235,7 +238,7 @@ const formatDate = (timestamp) => {
                       try {
                         toast.loading("Fetching label…");
 
-                        const res = await fetch("/api/shiprocket/get-label", {
+                        const res = await authenticatedFetch("/api/shiprocket/get-label", {
                           method: "POST",
                           headers: { "Content-Type": "application/json" },
                           body: JSON.stringify({ orderId }),

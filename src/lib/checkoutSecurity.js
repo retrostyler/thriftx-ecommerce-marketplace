@@ -38,7 +38,7 @@ export async function prepareCheckout(db, actor, input) {
   try { price = calculatePrice(items); } catch { throw new ApiError(400, 'Invalid cart total'); }
   if (!Number.isFinite(input.total) || Math.round(input.total * 100) !== price.amount)
     throw new ApiError(409, 'Cart price changed; refresh your cart');
-  const orderNumber = 'ORD-' + randomUUID().replace(/-/g,'').slice(0,20).toUpperCase();
+  const orderNumber = 'ORD-' + new Date().toISOString().slice(2,10).replace(/-/g,'') + '-' + randomUUID().replace(/-/g,'').slice(0,20).toUpperCase();
   return { amount: price.amount, buyerId: actor.uid, sellerId, orderNumber, items, shippingAddress,
     userId: actor.uid, user: { name: shippingAddress.fullName, email: shippingAddress.email, phone: shippingAddress.phone },
     subtotal: price.subtotal / 100, shipping: 0, mandatoryCharge: price.fee / 100,
