@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { doc, getDoc, collection, query, limit, getDocs, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, collection, query, where, limit, getDocs, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { db } from '../firebase/config';
 import { useAuth } from '../contexts/AuthContext';
@@ -40,7 +40,7 @@ export const useProductDetails = (productId) => {
           setProduct(productData);
 
           // Fetch related products
-          const generalQuery = query(collection(db, 'products'), limit(5));
+          const generalQuery = query(collection(db, 'products'), where('approvalStatus', '==', 'approved'), where('isLive', '==', true), limit(5));
           const generalSnapshot = await getDocs(generalQuery);
           const generalProducts = generalSnapshot.docs
             .map(doc => ({ id: doc.id, ...doc.data() }))

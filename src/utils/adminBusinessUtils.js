@@ -176,14 +176,15 @@ export const analyzePlatformPerformance = (periodData) => {
   const operationsCostPerTransaction = periodData.costs?.operations || 0;
 
   const revenueGrowth = calculateGrowthRate(previousPeriodRevenue, totalRevenue);
-  const commissionMargin = transactionCount > 0 ? (totalCommission / totalRevenue) * 100 : 0;
+  const commissionMargin = totalRevenue > 0 ? (totalCommission / totalRevenue) * 100 : 0;
   const averageOrderValue = transactionCount > 0 ? totalRevenue / transactionCount : 0;
   const revenuePerVendor = vendorCount > 0 ? totalRevenue / vendorCount : 0;
 
   // Platform efficiency metrics
   const operationalCosts = operationsCostPerTransaction * transactionCount;
   const netProfit = totalCommission - operationalCosts;
-  const profitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
+  // Platform revenue is commission; GMV is not retained revenue.
+  const profitMargin = totalCommission > 0 ? (netProfit / totalCommission) * 100 : 0;
 
   // Risk indicators
   const chargebackRate = transactionCount > 0 ? (chargebackCount / transactionCount) * 100 : 0;

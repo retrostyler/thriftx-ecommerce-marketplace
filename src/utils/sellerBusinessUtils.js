@@ -85,7 +85,7 @@ export const getRecommendedPricing = (costPrice) => {
  * @returns {object} Validation result with profitability analysis
  */
 export const validateDiscount = (originalPrice, discountedPrice, costPrice = 0) => {
-  if (originalPrice <= 0 || discountedPrice <= 0) {
+  if (!Number.isFinite(originalPrice) || !Number.isFinite(discountedPrice) || !Number.isFinite(costPrice) || originalPrice <= 0 || discountedPrice <= 0 || discountedPrice > originalPrice || costPrice < 0) {
     return {
       isValid: false,
       discountPercentage: 0,
@@ -99,7 +99,7 @@ export const validateDiscount = (originalPrice, discountedPrice, costPrice = 0) 
   const maxAllowedDiscount = Number((originalPrice * SELLER_BUSINESS_RULES.maximumDiscountPercentage).toFixed(2));
 
   // Check both discount limits AND profitability
-  const violatesLimit = discountPercentage > SELLER_BUSINESS_RULES.maximumDiscountPercentage;
+  const violatesLimit = (originalPrice - discountedPrice) / originalPrice > SELLER_BUSINESS_RULES.maximumDiscountPercentage;
   const remainsProfitable = costPrice === 0 || validateProfitMargin(discountedPrice, costPrice);
 
   const platformCommission = Number((discountedPrice * SELLER_BUSINESS_RULES.commissionRate).toFixed(SELLER_BUSINESS_RULES.commissionPrecision));

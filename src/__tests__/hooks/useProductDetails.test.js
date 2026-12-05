@@ -18,6 +18,7 @@ jest.mock('firebase/firestore', () => ({
   getDoc: jest.fn(),
   collection: jest.fn(),
   query: jest.fn(),
+  where: jest.fn(),
   limit: jest.fn(),
   getDocs: jest.fn(),
   setDoc: jest.fn(),
@@ -83,7 +84,7 @@ describe('useProductDetails', () => {
 
     getDocs.mockResolvedValue({
       docs: mockRelatedProducts.map(product => ({
-        data: () => product,
+        data: () => ({ ...product, approvalStatus: 'approved', isLive: true }),
         id: product.id
       }))
     });
@@ -337,7 +338,7 @@ describe('useProductDetails', () => {
       });
 
       expect(toast.error).toHaveBeenCalledWith('Please login to add items to cart');
-      expect(mockRouter.push).toHaveBeenCalledWith('/login');
+      expect(mockRouter.push).toHaveBeenCalledWith('/login?redirect=/cart');
       expect(cartMock.addToCart).not.toHaveBeenCalled();
     });
 

@@ -88,7 +88,7 @@ describe('Seller Business Logic', () => {
 
     it('should handle edge cases', () => {
       expect(validateDiscount(1000, 500).isValid).toBe(true); // Exactly 50%
-      expect(validateDiscount(1000, 499).isValid).toBe(true); // Slightly under 50%
+      expect(validateDiscount(1000, 499).isValid).toBe(false); // 50.1% exceeds the cap
 
       expect(validateDiscount(1000, 1000).isValid).toBe(true); // No discount
       expect(validateDiscount(1000, 1100).isValid).toBe(false); // Impossible (price increase)
@@ -175,8 +175,8 @@ describe('Seller Business Logic', () => {
         { cost: 600, sell: 705, expected: false }, // Below minimum
         { cost: 1000, sell: 1177, expected: true }, // Exact minimum
         { cost: 1000, sell: 1176, expected: false }, // Slightly below
-        { cost: 200, sell: 235, expected: true }, // Small items
-        { cost: 200, sell: 234, expected: false } // Below minimum
+        { cost: 200, sell: 236, expected: true }, // First whole rupee meeting 15%
+        { cost: 200, sell: 235, expected: false } // Below minimum
       ];
 
       scenarios.forEach(scenario => {
