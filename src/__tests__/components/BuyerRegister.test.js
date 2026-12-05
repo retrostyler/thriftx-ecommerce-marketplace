@@ -105,7 +105,7 @@ describe('BuyerRegister Component', () => {
     it('renders registration form with all required fields', () => {
       render(<BuyerRegister />);
 
-      expect(screen.getByRole('heading', { name: /join thriftx/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /join thrift\s*x/i })).toBeInTheDocument();
       expect(screen.getByText('Discover fashion that feels right 🌿')).toBeInTheDocument();
 
       // Check form fields

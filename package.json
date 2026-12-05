@@ -100,5 +100,13 @@
     "transformIgnorePatterns": [
       "/node_modules/(?!(next/dist/.*\\.js$))"
     ]
+  },
+  "overrides": {
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "1.14.7"
+    },
+    "next": {
+      "postcss": "8.5.34"
+    }
   }
 }
