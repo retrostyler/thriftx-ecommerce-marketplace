@@ -1,0 +1,43 @@
+name: Marketplace security and quality
+on:
+  pull_request:
+  push:
+    branches: [main, security/marketplace-hardening]
+permissions:
+  contents: read
+concurrency:
+  group: security-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unit-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/security/core.test.mjs
+      - run: npm test -- --ci --runInBand
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+      - run: npm audit --omit=dev --audit-level=high
+  authorization-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false @firebase/rules-unit-testing@5
+      - run: npx --yes firebase-tools@14 emulators:exec --project demo-thriftx --config firebase.emulator.json --only firestore,storage "node --test tests/security/rules.test.mjs"
