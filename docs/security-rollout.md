@@ -28,6 +28,10 @@
 - A captured payment with insufficient stock is recorded for refund review. Automatic refunds are not implemented. Reconcile any captured-but-unverified intents, failed gateway webhook deliveries and fulfillment_pending/manual_review orders from the provider dashboard; do not blindly retry charges or external shipment creation.
 - Existing product images are intentionally public. Avatar object access is owner/admin only (download tokens need separate review).
 
+## Dependency resolution
+
+The unused root firebase-functions dependency was removed because its peer range conflicts with Firebase Admin 13. The separate functions/ project remains unchanged. CI must confirm the updated lockfile installs without peer-dependency bypasses.
+
 ## Verification gates
 
 Run in a staging environment:

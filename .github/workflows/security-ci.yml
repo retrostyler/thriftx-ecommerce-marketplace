@@ -18,8 +18,8 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
       - run: node --test tests/security/core.test.mjs
+      - run: npm ci
       - run: npm test -- --ci --runInBand
       - run: npm run build
         env:
