@@ -5,7 +5,7 @@
 - Firebase ID tokens are verified server-side; order reads require ownership. Administrative access requires trusted Firebase custom claims (role admin or superadmin), not email addresses or client-writable role values.
 - Buyer and seller-pending profile creation is unprivileged. Seller approval and carrier pickup details are managed by an administrator. User profile, order and payment records are private.
 - Firestore and Storage rules default-deny unrecognized paths; sellers cannot publish products or edit financial/payment fields.
-- Checkout computes authoritative prices from Firestore, persists payment intents, verifies the Razorpay HMAC and independently fetches captured payment details. Order and inventory updates use a transaction, and duplicate verification cannot repeat fulfillment.
+- Checkout computes authoritative prices from Firestore, persists payment intents, verifies the Razorpay HMAC and independently fetches captured payment details. A separate Razorpay webhook validates the signature over the raw payload and uses the same idempotent finalizer for browser-disconnect recovery. Order and inventory updates use a transaction, and duplicate verification cannot repeat fulfillment.
 - Shiprocket tracking webhook requires the configured x-api-key token and records duplicate/stale events. Order-based APIs verify participants; raw carrier-ID mutation endpoints and the unused anonymous seller registration endpoint are retired.
 - Image uploads authenticate sellers, use the authenticated UID, constrain image sizes and decode/re-encode the image.
 - Per-account rate limits protect checkout creation, payment verification, shipping quotes and image processing; TTL cleanup must be configured for api_rate_limits.expiresAt.
@@ -15,7 +15,7 @@
 1. Audit existing user roles, orders, stock, payment records, shipment records and storage access. Previous rules allowed unsafe writes; current data cannot automatically be assumed trustworthy. Inspect historical access, logs and suspicious transactions. Rotate any exposed credentials and revoke compromised sessions. Consult your payment provider if suspicious captures exist.
 2. In an isolated Firebase project, assign verified administrators custom claims using the trusted Admin SDK (setCustomUserClaims, preserving other legitimate claims). Remove stale privileged claims; verify role and disable status for sellers. Never assign claims based on email strings or client data. Refresh tokens after claims change. Do not blindly migrate roles from the old users collection.
 3. Set server-only variables from .env.example. FIREBASE_STORAGE_BUCKET is the target development/production bucket name; do not reuse production data for tests. Configure the exact matching token in Shiprocket's webhook settings (x-api-key). Do not expose the token in client env.
-4. Set Razorpay test keys first; verify test capture mode. Confirm that all totals include the existing fee, tax policy and shipping policy before live use. No live payments are required to run CI.
+4. Set Razorpay test keys first; verify test capture mode. Configure a separate RAZORPAY_WEBHOOK_SECRET and subscribe the endpoint /api/razorpay/webhook to payment.captured. Confirm that all totals include the existing fee, tax policy and shipping policy before live use. No live payments are required to run CI.
 5. Configure Firestore TTL for api_rate_limits.expiresAt. Review storage download tokens, public listing image access, and private avatar URLs. Existing download tokens may bypass later read-rule changes and may need rotation.
 6. Deploy application and rules in a coordinated maintenance window after staging passes. These changes deliberately reject old unsigned/unauthenticated client calls. No production deployment is part of this PR.
 
@@ -25,7 +25,7 @@
 - Seller applications now remain pending; an administrator must approve and provision pickup information. Anonymous carrier account creation is disabled.
 - Legacy raw-ID carrier endpoints return 410. Validate the primary shipment flow and any external callers before deployment.
 - Buyers retrieve cached invoice/tracking details; shipment generation remains seller/admin-controlled.
-- A captured payment with insufficient stock is recorded for refund review. Automatic refunds are not implemented. Reconcile any captured-but-unverified intents and partial shipment failures from the provider dashboard; do not blindly retry charges or external shipment creation.
+- A captured payment with insufficient stock is recorded for refund review. Automatic refunds are not implemented. Reconcile any captured-but-unverified intents, failed gateway webhook deliveries and fulfillment_pending/manual_review orders from the provider dashboard; do not blindly retry charges or external shipment creation.
 - Existing product images are intentionally public. Avatar object access is owner/admin only (download tokens need separate review).
 
 ## Verification gates

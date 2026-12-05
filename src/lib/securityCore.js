@@ -35,3 +35,8 @@ export function calculatePrice(items) {
   if (!Number.isSafeInteger(amount) || amount > 100000000) throw new Error('Invalid total');
   return { subtotal, fee, tax, amount };
 }
+
+export function webhookSignatureValid(raw, signature, secret) {
+  if (!Buffer.isBuffer(raw) || typeof secret !== 'string' || !secret || typeof signature !== 'string') return false;
+  return secretMatches(signature, createHmac('sha256', secret).update(raw).digest('hex'));
+}

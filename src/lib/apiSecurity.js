@@ -31,7 +31,7 @@ export async function orderFor(actor, id, sellerOnly = false) {
   if (!ownsOrder(actor, order) || (sellerOnly && !actor.admin && (!actor.seller || order.sellerId !== actor.uid))) throw new ApiError(404, 'Order not found');
   return order;
 }
-export async function readJson(request, maxBytes = 65536) {
+export async function readRaw(request, maxBytes = 65536) {
   if (Number(request.headers.get('content-length')) > maxBytes) throw new ApiError(413, 'Request too large');
   const reader = request.body?.getReader();
   if (!reader) throw new ApiError(400, 'Invalid JSON');
@@ -46,8 +46,11 @@ export async function readJson(request, maxBytes = 65536) {
       chunks.push(Buffer.from(value));
     }
   } finally { reader.releaseLock(); }
-  const raw = Buffer.concat(chunks).toString('utf8');
-  try { const value = JSON.parse(raw); if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error(); return value; }
+  return Buffer.concat(chunks);
+}
+export async function readJson(request, maxBytes = 65536) {
+  const raw = await readRaw(request, maxBytes);
+  try { const value = JSON.parse(raw.toString('utf8')); if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error(); return value; }
   catch { throw new ApiError(400, 'Invalid JSON'); }
 }
 
