@@ -2,7 +2,7 @@ name: Marketplace security and quality
 on:
   pull_request:
   push:
-    branches: [main, security/marketplace-hardening, fix/quality-and-dependencies]
+    branches: [main, security/marketplace-hardening, fix/quality-and-dependencies, fix/remaining-audit]
 permissions:
   contents: read
 concurrency:
@@ -43,7 +43,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=moderate
   authorization-rules:
     runs-on: ubuntu-latest
     timeout-minutes: 20
