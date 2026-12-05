@@ -1,0 +1,37 @@
+import { getAdminAuth, getAdminDb } from '@/lib/firebaseAdmin';
+import { ownsOrder, validId } from './securityCore';
+export class ApiError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+export function apiError(error) {
+  if (error instanceof ApiError) return Response.json({ success: false, error: error.message, message: error.message }, { status: error.status });
+  console.error('API request failed', error?.code || error?.name || 'Error');
+  return Response.json({ success: false, error: 'Request failed' }, { status: 500 });
+}
+export async function actorFor(request) {
+  const header = request.headers.get('authorization') || '';
+  if (!header.startsWith('Bearer ') || header.length > 8192) throw new ApiError(401, 'Authentication required');
+  let token;
+  try { token = await getAdminAuth().verifyIdToken(header.slice(7), true); }
+  catch { throw new ApiError(401, 'Invalid or expired session'); }
+  return { uid: token.uid, email: token.email || '', admin: token.role === 'admin' || token.role === 'superadmin' };
+}
+export async function requireAdmin(request) {
+  const actor = await actorFor(request);
+  if (!actor.admin) throw new ApiError(403, 'Administrator required');
+  return actor;
+}
+export async function orderFor(actor, id, sellerOnly = false) {
+  if (!validId(id)) throw new ApiError(400, 'Invalid order ID');
+  const db = getAdminDb();
+  const shipment = await db.collection('shiprocket_shipments').doc(id).get();
+  const order = shipment.exists ? shipment.data() : (await db.collection('orders').doc(id).get()).data();
+  if (!ownsOrder(actor, order) || (sellerOnly && !actor.admin && order.sellerId !== actor.uid)) throw new ApiError(404, 'Order not found');
+  return order;
+}
+export async function readJson(request, maxBytes = 65536) {
+  const raw = await request.text();
+  if (Buffer.byteLength(raw) > maxBytes) throw new ApiError(413, 'Request too large');
+  try { const value = JSON.parse(raw); if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error(); return value; }
+  catch { throw new ApiError(400, 'Invalid JSON'); }
+}

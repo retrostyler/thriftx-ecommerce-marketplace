@@ -1,5 +1,7 @@
 "use client"
 
+
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { useState, useEffect } from "react"
 import { Package, Calendar, Truck, ChevronRight, Clock, CheckCircle2, XCircle, Tag, ArrowRight } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
@@ -194,7 +196,7 @@ const OrdersComponent = () => {
       if (!currentUser) return
       setLoading(true)
       try {
-        const response = await fetch(`/api/orders?userId=${currentUser.uid}`)
+        const response = await authenticatedFetch(`/api/orders?userId=${currentUser.uid}`)
         const data = await response.json()
         if (data.error) throw new Error(data.error)
         setOrders(data.orders)

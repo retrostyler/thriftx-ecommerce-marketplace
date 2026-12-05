@@ -1,9 +1,12 @@
 import { getAdminDb } from '@/lib/firebaseAdmin';
+import { actorFor, apiError } from '@/lib/apiSecurity';
 
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
+    const actor = await actorFor(request);
+    const userId = actor.uid;
+    if (searchParams.has('userId') && searchParams.get('userId') !== actor.uid) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
     if (!userId) {
       return Response.json(
@@ -51,11 +54,6 @@ export async function GET(request) {
     return Response.json({ orders: allOrders });
 
   } catch (error) {
-    console.error('Error fetching orders:', error);
-
-    return Response.json(
-      { error: 'Failed to fetch orders' },
-      { status: 500 }
-    );
+    return apiError(error);
   }
 }

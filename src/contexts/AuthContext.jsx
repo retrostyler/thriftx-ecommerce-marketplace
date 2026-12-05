@@ -242,7 +242,7 @@ export const AuthProvider = ({ children }) => {
       // (Optional) You can use toast instead of alert for better UX
       alert(`Verification email sent to ${email}. Please check your inbox.`);
 
-      const role = userData?.role ?? (email === "admin@thriftx.com" ? "superadmin" : "buyer");
+      const role = "buyer";
 
       await setDoc(doc(dbRef.current, "users", user.uid), {
         ...userData,
