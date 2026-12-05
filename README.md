@@ -1,266 +1,142 @@
-# ThriftX - Sustainable Fashion Marketplace
+# ThriftX — Circular Fashion Marketplace
 
-A fully functional sustainable fashion thrift store marketplace built with React and Firebase, designed for buying and selling pre-loved fashion items online. Focused on promoting circular fashion and reducing textile waste.
+A two-sided commerce product designed to help buyers discover pre-owned fashion and sellers manage their inventory, orders and fulfillment from a single platform.
 
-## 🌟 Features
+**Next.js · React · Firebase · Razorpay · Shiprocket**
 
-### Core Functionality
-- **User Authentication**: Secure registration and login system
-- **Product Catalog**: Browse, search, and filter products by category
-- **Shopping Cart**: Add items, manage quantities, and checkout
-- **Order Management**: Track purchases and order history
-- **Seller Dashboard**: Manage products, inventory, and sales
-- **Product Management**: Add, edit, and delete product listings
-- **Image Upload**: Support for multiple product images
-- **Responsive Design**: Works on desktop, tablet, and mobile devices
+[Portfolio & case studies](https://arhamaqeel.vercel.app/)
 
-### User Roles
-- **Buyers**: Browse and purchase products
-- **Sellers**: List and manage products for sale
-- **Admin**: (Ready for implementation) Manage the marketplace
+## Product problem
 
-### Technology Stack
-- **Frontend**: React 18, Styled Components, React Router
-- **Backend**: Firebase (Firestore, Authentication, Storage, Hosting)
-- **State Management**: React Context API
-- **Forms**: React Hook Form
-- **Notifications**: React Hot Toast
-- **Icons**: Lucide React
+Selling pre-owned fashion requires more than a storefront: buyers need to discover relevant listings and trust the purchase process, while sellers need simple tools for listing, pricing, inventory and fulfillment. The marketplace also needs an operational layer for reviewing products and managing transactions.
 
-## 🚀 Getting Started
+ThriftX explores these requirements through three connected experiences rather than an isolated shopping interface.
 
-### Prerequisites
-- Node.js 16+ 
-- npm or yarn
-- Firebase account
+## Product experience
 
-### Installation
+| Persona | Workflows represented in the codebase |
+| --- | --- |
+| Buyer | Browse and search, product details, wishlist, cart, checkout, order tracking and profile |
+| Seller | Onboarding, dashboard, listing creation and editing, order management and analytics |
+| Marketplace operator | Product approvals, vendor management, coupons, orders and reporting |
 
-1. **Clone the repository**
-   ```bash
-   git clone <repository-url>
-   cd thriftx-marketplace
-   ```
+## System architecture
 
-2. **Install dependencies**
-   ```bash
-   npm install
-   ```
-
-3. **Set up Firebase**
-   - Create a new Firebase project at [Firebase Console](https://console.firebase.google.com)
-   - Enable Authentication (Email/Password)
-   - Create a Firestore database
-   - Enable Storage
-   - Get your Firebase configuration
-
-4. **Configure Firebase**
-   - Update `src/firebase/config.js` with your Firebase configuration:
-   ```javascript
-   const firebaseConfig = {
-     apiKey: "your-api-key",
-     authDomain: "your-project.firebaseapp.com",
-     projectId: "your-project-id",
-     storageBucket: "your-project.appspot.com",
-     messagingSenderId: "your-sender-id",
-     appId: "your-app-id"
-   };
-   ```
-   - Update `.firebaserc` with your project ID
-
-5. **Set up Firestore Security Rules**
-   ```bash
-   firebase deploy --only firestore:rules
-   ```
-
-6. **Set up Storage Security Rules**
-   ```bash
-   firebase deploy --only storage
-   ```
-
-7. **Start the development server**
-   ```bash
-   npm start
-   ```
-
-The app will be available at `http://localhost:3000`
-
-## 📁 Project Structure
-
-```
-src/
-├── app/                 
-│   ├── page.js          # Home page (root route)
-│   ├── layout.js        # Root layout shared across all routes
-│   ├── globals.css      # Global styles (includes Tailwind CSS)
-│   └── ...              # Additional route folders (e.g., about/, products/, etc.)
-│
-├── components/
-│   ├── auth/            # Authentication components (Login, Signup, etc.)
-│   ├── common/          # Reusable shared components (Header, Footer, Navbar, etc.)
-│   ├── home/            # Components specific to the home page
-│   └── products/        # Product listing and detail components
-│
-├── contexts/            # React Context providers for global state management
-│
-├── firebase/            # Firebase configuration and initialization
-│
-├── pages/               # Optional legacy pages (for backward compatibility)
-│   ├── seller/          # Seller dashboard and related pages
-│   └── ...
-|
-└── App.js               # Main application entry point
-
+```mermaid
+flowchart TD
+    A[Buyer storefront] --> D[Next.js App Router]
+    B[Seller dashboard] --> D
+    C[Admin console] --> D
+    D --> E[Firebase Authentication]
+    D --> F[Cloud Firestore]
+    D --> G[Firebase Storage]
+    D --> H[Next.js API routes]
+    H --> I[Firebase Admin SDK]
+    H --> J[Razorpay integration]
+    H --> K[Shiprocket integration]
+    K -. Shipment events .-> H
 ```
 
-## 🔧 Configuration
+### Engineering decisions
 
-### Firebase Setup
+| Area | Approach |
+| --- | --- |
+| Application structure | Next.js App Router organizes the storefront, role-specific interfaces and API endpoints |
+| Identity and persistence | Firebase Authentication, Firestore and Storage support account, catalog and order workflows |
+| State management | React and Zustand support client-side interactions |
+| Commerce operations | Server-side integration routes for payment, shipping and order processing |
+| Catalog governance | Product approval and visibility workflows in the admin console |
+| UI and quality | Tailwind CSS, Radix UI, Jest and Testing Library |
 
-1. **Authentication**
-   - Enable Email/Password authentication
-   - Configure authorized domains for production
+The current repository includes payment-order and verification routes, shipping-rate and shipment-management routes, tracking and webhook handlers. Integration presence does not imply that live payments, fulfillment, or production authorization have been independently validated.
 
-2. **Firestore Database**
-   - The app uses the following collections:
-     - `users` - User profiles and settings
-     - `products` - Product listings
-     - `orders` - Order information
-     - `carts` - Shopping cart items
+## Product measurement
 
-3. **Storage**
-   - Used for storing product images
-   - Organized by user ID for security
+The following metrics define how the marketplace could be evaluated:
 
-### Environment Variables (Optional)
-Create a `.env` file for additional configuration:
+| Area | Proposed KPI |
+| --- | --- |
+| Acquisition | New buyer and seller registrations |
+| Activation | First listing published or first purchase completed |
+| Marketplace health | Listing approval time, sell-through rate and active sellers |
+| Commerce | Checkout conversion, completed order value and gross merchandise value (GMV) |
+| Operations | Cancellation rate, fulfillment turnaround and delivery success |
+| Retention | Repeat purchases and repeat seller activity |
+
+These are proposed measurement definitions, not measured results from the repository. Historical business metrics should be published separately with their time window, source and permission to share.
+
+## Technology stack
+
+- **Web:** Next.js 15, React 19, Tailwind CSS 4, Radix UI, Lucide.
+- **Data and identity:** Firebase client SDK, Firebase Admin SDK, Firestore, Firebase Authentication and Storage.
+- **Commerce integrations:** Razorpay and Shiprocket.
+- **Client state and forms:** Zustand and React Hook Form.
+- **Testing:** Jest and Testing Library.
+
+## Local development
+
+Prerequisites: Node.js 20+ (use a compatible supported LTS release), npm and an isolated Firebase development project.
+
+```bash
+git clone https://github.com/retrostyler/thriftx-ecommerce-marketplace.git
+cd thriftx-ecommerce-marketplace
+npm ci
+npm run dev
 ```
-REACT_APP_FIREBASE_API_KEY=your-api-key
-REACT_APP_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
-REACT_APP_FIREBASE_PROJECT_ID=your-project-id
+
+Open http://localhost:3000. Configure the Firebase client settings in `src/firebase/config.js` for your own development project; review authentication providers, Firestore and Storage configuration before enabling data access. Do not connect a local test deployment to a production customer database.
+
+For server-side integrations, configure the following variables in an untracked local environment file or your deployment provider's secret manager:
+
+| Environment variable | Purpose |
+| --- | --- |
+| FIREBASE_PROJECT_ID | Server Firebase project |
+| FIREBASE_CLIENT_EMAIL | Service account identity |
+| FIREBASE_PRIVATE_KEY | Server-only service account key |
+| RAZORPAY_KEY_ID | Payment provider key identifier |
+| RAZORPAY_KEY_SECRET | Server-only payment provider secret |
+| SHIPROCKET_EMAIL | Shipping integration account |
+| SHIPROCKET_PASSWORD | Shipping integration secret |
+
+Use sandbox/test credentials where supported. Never commit secret values or use production credentials for experimentation.
+
+### Validation commands
+
+```bash
+npm test
+npm run test:coverage
+npm run build
 ```
 
-## 🚀 Deployment
+These scripts are defined in `package.json`. Passing results have not been independently established for this documentation revision.
 
-### Deploy to Firebase Hosting
+## Repository map
 
-1. **Install Firebase CLI**
-   ```bash
-   npm install -g firebase-tools
-   ```
+```text
+src/app/                  Storefront and Next.js routes
+src/app/seller/           Seller workspace
+src/app/admin/            Marketplace operations
+src/app/api/              Integration endpoints
+src/firebase/             Client Firebase initialization
+src/lib/firebaseAdmin.js  Server Firebase initialization
+src/lib/shipping/         Shiprocket integration helpers
+firestore.rules           Firestore authorization configuration
+storage.rules             Storage authorization configuration
+firebase.json             Firebase project deployment configuration
+```
 
-2. **Login to Firebase**
-   ```bash
-   firebase login
-   ```
+## Deployment and project status
 
-3. **Initialize Firebase (if not done)**
-   ```bash
-   firebase init
-   ```
+The project configuration references Firebase App Hosting. Validate the build, environment configuration and security rules in an isolated environment before deploying. Do not deploy rules or enable live payment/shipping integrations without an authorization and integration review.
 
-4. **Build and deploy**
-   ```bash
-   npm run build
-   firebase deploy
-   ```
+**Status:** portfolio engineering project. A production-readiness audit, including access-control and payment/webhook validation, remains necessary.
 
-Your app will be available at `https://your-project-id.web.app`
+## Next engineering milestones
 
-### Deploy to Other Platforms
+- Role-based authorization and security-rule regression tests.
+- Verified payment and shipping integration flows with sandbox credentials.
+- Reliable order-state transitions and integration failure handling.
+- Product analytics instrumentation and funnel measurement.
+- Accessibility and performance evaluation on representative devices.
 
-The built files in the `build/` directory can be deployed to:
-- Vercel
-- Netlify
-- GitHub Pages
-- Any static hosting service
-
-## 📱 Usage
-
-### For Buyers
-1. Register as a buyer
-2. Browse products or search by category
-3. Add items to cart
-4. Checkout and complete purchase
-5. Track orders in the Orders page
-
-### For Sellers
-1. Register as a seller
-2. Access the seller dashboard
-3. Add products with images and details
-4. Manage inventory and pricing
-5. Track sales and orders
-
-## 🔐 Security
-
-- **Authentication**: Firebase Authentication with email/password
-- **Authorization**: Firestore security rules prevent unauthorized access
-- **Data Validation**: Client and server-side validation
-- **Image Upload**: Secure file upload to Firebase Storage
-
-## 🎨 Customization
-
-### Styling
-- Built with Styled Components for easy customization
-- Global styles in `src/styles/GlobalStyle.js`
-- Responsive design with mobile-first approach
-
-### Adding Features
-- **Payment Integration**: Ready for Stripe integration
-- **Admin Panel**: Structure in place for admin features
-- **Reviews & Ratings**: Can be added to product schema
-- **Messaging**: Seller-buyer communication system
-
-## 🐛 Troubleshooting
-
-### Common Issues
-
-1. **Firebase Configuration**
-   - Ensure all Firebase services are enabled
-   - Check security rules are deployed
-   - Verify API keys and project ID
-
-2. **Build Issues**
-   - Clear node_modules and reinstall
-   - Check for version conflicts
-   - Ensure all dependencies are installed
-
-3. **Deployment Issues**
-   - Verify Firebase CLI is logged in
-   - Check build directory exists
-   - Ensure firebase.json is configured correctly
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
-
-## 🆘 Support
-
-For support, please:
-1. Check the troubleshooting section
-2. Review Firebase documentation
-3. Create an issue on GitHub
-
-## 🔄 Future Enhancements
-
-- [ ] Payment integration with Stripe
-- [ ] Product reviews and ratings
-- [ ] Wishlist functionality
-- [ ] Advanced search with filters
-- [ ] Real-time chat between buyers and sellers
-- [ ] Analytics dashboard for sellers
-- [ ] Mobile app with React Native
-- [ ] Multi-language support
-- [ ] Advanced admin panel
-
----
-
-Built with ❤️ using React and Firebase
+[Explore more product and engineering work](https://arhamaqeel.vercel.app/)
