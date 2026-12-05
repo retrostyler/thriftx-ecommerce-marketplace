@@ -2,7 +2,7 @@ name: Marketplace security and quality
 on:
   pull_request:
   push:
-    branches: [main, security/marketplace-hardening]
+    branches: [main, security/marketplace-hardening, fix/quality-and-dependencies]
 permissions:
   contents: read
 concurrency:

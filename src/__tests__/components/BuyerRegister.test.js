@@ -71,7 +71,7 @@ jest.mock('firebase/auth', () => ({
 }));
 
 jest.mock('firebase/firestore', () => ({
-  doc: jest.fn(),
+  doc: jest.fn(() => ({})),
   setDoc: jest.fn(),
   getDoc: jest.fn()
 }));
@@ -84,7 +84,7 @@ jest.mock('../../firebase/config', () => ({
 // Mock input-otp component
 jest.mock('../../components/ui/input-otp', () => ({
   InputOTP: ({ children, onChange, maxLength }) => (
-    <div data-testid="input-otp" onChange={onChange} data-maxlength={maxLength}>
+    <div data-testid="input-otp" onChange={event => onChange(event.target.value)} data-maxlength={maxLength}>
       {children}
     </div>
   ),
@@ -105,7 +105,7 @@ describe('BuyerRegister Component', () => {
     it('renders registration form with all required fields', () => {
       render(<BuyerRegister />);
 
-      expect(screen.getByText('Join ThriftX')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /join thriftx/i })).toBeInTheDocument();
       expect(screen.getByText('Discover fashion that feels right 🌿')).toBeInTheDocument();
 
       // Check form fields
@@ -259,7 +259,7 @@ describe('BuyerRegister Component', () => {
       render(<BuyerRegister />);
 
       const passwordInput = screen.getByLabelText('Password');
-      const toggleButton = screen.getAllByRole('button')[1]; // Password toggle button
+      const toggleButton = screen.getByRole('button', { name: /show password/i }); // Password toggle button
 
       // Initially password should be hidden
       expect(passwordInput).toHaveAttribute('type', 'password');
@@ -278,8 +278,7 @@ describe('BuyerRegister Component', () => {
       render(<BuyerRegister />);
 
       const confirmPasswordInput = screen.getByLabelText('Confirm Password');
-      const toggleButtons = screen.getAllByRole('button');
-      const confirmPasswordToggle = toggleButtons[2]; // Confirm password toggle button
+      const confirmPasswordToggle = screen.getByRole('button', { name: /show confirm password/i }); // Confirm password toggle button
 
       // Initially confirm password should be hidden
       expect(confirmPasswordInput).toHaveAttribute('type', 'password');
@@ -364,7 +363,7 @@ describe('BuyerRegister Component', () => {
   describe('Email Registration Error Handling', () => {
     it('shows error for existing email', async () => {
       const user = userEvent.setup();
-      const { toast } = require('react-hot-toast');
+      const toast = require('react-hot-toast');
 
       mockSignup.mockRejectedValue({
         code: 'auth/email-already-in-use',

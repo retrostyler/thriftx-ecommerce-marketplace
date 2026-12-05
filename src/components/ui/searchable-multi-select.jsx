@@ -72,15 +72,6 @@ const SearchableMultiSelect = React.forwardRef(({
                   {visibleValues.map((item) => (
                     <Badge key={item} variant="secondary" className="text-xs px-2 py-0.5 h-6">
                       {item}
-                      <span
-                        className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5 cursor-pointer inline-flex items-center justify-center"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRemove(item);
-                        }}
-                      >
-                        <X className="h-3 w-3" />
-                      </span>
                     </Badge>
                   ))}
                   {remainingCount > 0 && (
@@ -134,7 +125,16 @@ const SearchableMultiSelect = React.forwardRef(({
           </Command>
         </PopoverContent>
       </Popover>
-
+      {visibleValues.length > 0 && (
+        <div className="mt-1 flex flex-wrap gap-1" aria-label="Remove selected options">
+          {visibleValues.map(item => (
+            <button key={item} type="button" aria-label={`Remove ${item}`} onClick={() => handleRemove(item)}
+              className="inline-flex items-center gap-1 text-xs rounded border px-2 py-1">
+              <X className="h-3 w-3" aria-hidden="true" /> Remove {item}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 });

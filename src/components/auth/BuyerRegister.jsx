@@ -71,7 +71,7 @@ const BuyerRegister = () => {
         'size': "invisible",
         'callback': () => { },
         "expired-callback": () => {
-          setErrors("reCAPTCHA expired. Please try again.");
+          setErrors({ otpCode: "reCAPTCHA expired. Please try again." });
           recaptchaVerifierRef.current?.clear();
           recaptchaVerifierRef.current = null;
         },
@@ -104,7 +104,7 @@ const BuyerRegister = () => {
         }
       }
     } else if (step === 2) {
-      if (!formData.otpCode.trim() || formData.otpCode.length !== 6) {
+      if (!/^\d{6}$/.test(formData.otpCode)) {
         newErrors.otpCode = "6-digit OTP code is required";
       }
     }
@@ -264,7 +264,7 @@ const handleGoogleSignIn = async () => {
         {/* Invisible reCAPTCHA */}
         <div id="recaptcha-container" className="absolute z-50 w-0 h-0 overflow-hidden"></div>
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Step 1 Fields */}
           {!otpSent && (
             <>
@@ -473,6 +473,7 @@ const InputField = ({
       {toggle !== undefined && (
         <button
           type="button"
+          aria-label={(toggle ? "Hide " : "Show ") + label.toLowerCase()}
           onClick={() => setToggle(!toggle)}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-900 dark:hover:text-white"
         >
