@@ -122,12 +122,12 @@ const formatDate = (timestamp) => {
       const result = await response.json();
 
       if (result.success) {
-        const orderRef = doc(db, 'orders', orderId);
+        const orderRef = doc(db, 'orders', orderId.replace(/-[A-Z]$/, ''));
         const orderSnap = await getDoc(orderRef);
         if (orderSnap.exists()) {
           setOrder(orderSnap.data());
         }
-        toast.success('Shipment cancelled successfully');
+        toast.success('Shipment cancellation requested');
       } else {
         toast.error(result.error || 'Failed to cancel shipment');
       }

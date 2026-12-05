@@ -218,17 +218,6 @@ const tax = Math.floor(amountWithCharge * 0.08);
 const shipping = 0;  
 const total = amountWithCharge + tax + shipping;  
 
-console.log('=== CHECKOUT CALCULATION DEBUG ===');
-console.log('Subtotal:', subtotal);
-console.log('Applied Coupons from Context:', appliedCoupons);
-console.log('Coupon Breakdown:', couponBreakdown);
-console.log('Total Discount:', discount);
-console.log('Amount After Discount:', amountAfterDiscount);
-console.log('Mandatory Charge:', mandatoryCharge);
-console.log('Amount With Charge:', amountWithCharge);
-console.log('Tax (8%):', tax);
-console.log('Final Total:', total);
-console.log('==================================');
 
   const sellerId = cartItems.length > 0 ? cartItems[0].sellerId : null;
 
@@ -415,7 +404,7 @@ console.log('==================================');
       });
     } catch (error) {
       console.error("Order submission error:", error);
-      toast.error("Failed to place order. Please try again.");
+      toast.error(error.message || "Failed to place order. Please try again.");
     } finally {
       setLoading(false);
     }

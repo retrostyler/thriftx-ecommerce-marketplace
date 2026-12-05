@@ -1,12 +1,13 @@
 import Razorpay from 'razorpay';
 import { getAdminDb } from '@/lib/firebaseAdmin';
-import { actorFor, apiError, ApiError, readJson } from '@/lib/apiSecurity';
+import { actorFor, apiError, ApiError, readJson, limitActor } from '@/lib/apiSecurity';
 import { paymentSignatureValid, paymentMatches, validId } from '@/lib/securityCore';
 import { createShiprocketOrderWithMetadata, checkShiprocketServiceability, assignCourierAndGenerateAWB } from '@/lib/shipping/shiprocket/shiprocketHelpers';
 
 export async function POST(request) {
   try {
     const actor = await actorFor(request);
+    await limitActor(actor, "payment_verify", 30, 60000);
     const db = getAdminDb();
     const { razorpay_order_id: gatewayId, razorpay_payment_id: paymentId, razorpay_signature: signature } = await readJson(request);
     if (!validId(gatewayId) || !validId(paymentId)) throw new ApiError(400, 'Invalid payment identifiers');

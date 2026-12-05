@@ -14,7 +14,9 @@ export async function actorFor(request) {
   let token;
   try { token = await getAdminAuth().verifyIdToken(header.slice(7), true); }
   catch { throw new ApiError(401, 'Invalid or expired session'); }
-  return { uid: token.uid, email: token.email || '', admin: token.role === 'admin' || token.role === 'superadmin' };
+  const profile = (await getAdminDb().collection('users').doc(token.uid).get()).data();
+  if (profile?.isActive === false || profile?.status === 'banned') throw new ApiError(403, 'Account disabled');
+  return { uid: token.uid, email: token.email || '', admin: token.role === 'admin' || token.role === 'superadmin', seller: profile?.role === 'seller' };
 }
 export async function requireAdmin(request) {
   const actor = await actorFor(request);
@@ -26,12 +28,25 @@ export async function orderFor(actor, id, sellerOnly = false) {
   const db = getAdminDb();
   const shipment = await db.collection('shiprocket_shipments').doc(id).get();
   const order = shipment.exists ? shipment.data() : (await db.collection('orders').doc(id).get()).data();
-  if (!ownsOrder(actor, order) || (sellerOnly && !actor.admin && order.sellerId !== actor.uid)) throw new ApiError(404, 'Order not found');
+  if (!ownsOrder(actor, order) || (sellerOnly && !actor.admin && (!actor.seller || order.sellerId !== actor.uid))) throw new ApiError(404, 'Order not found');
   return order;
 }
 export async function readJson(request, maxBytes = 65536) {
-  const raw = await request.text();
-  if (Buffer.byteLength(raw) > maxBytes) throw new ApiError(413, 'Request too large');
+  if (Number(request.headers.get('content-length')) > maxBytes) throw new ApiError(413, 'Request too large');
+  const reader = request.body?.getReader();
+  if (!reader) throw new ApiError(400, 'Invalid JSON');
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) { await reader.cancel(); throw new ApiError(413, 'Request too large'); }
+      chunks.push(Buffer.from(value));
+    }
+  } finally { reader.releaseLock(); }
+  const raw = Buffer.concat(chunks).toString('utf8');
   try { const value = JSON.parse(raw); if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error(); return value; }
   catch { throw new ApiError(400, 'Invalid JSON'); }
 }

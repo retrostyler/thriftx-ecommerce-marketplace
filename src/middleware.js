@@ -15,6 +15,8 @@ export function middleware(request) {
     }
   }
 
+  // The role cookie is an untrusted UI navigation hint, not an authorization boundary.
+  // Firebase Rules and verified ID tokens enforce access to all protected data and APIs.
   // Protect /admin routes
   if (pathname.startsWith('/admin')) {
     if (role !== 'admin' && role !== 'superadmin') {
@@ -48,6 +50,8 @@ export const config = {
   matcher: [
    '/admin/:path*', 
     '/profile',
+    '/wishlist',
+    '/checkout',
     '/login',
     '/register/customer',
     '/register/seller',

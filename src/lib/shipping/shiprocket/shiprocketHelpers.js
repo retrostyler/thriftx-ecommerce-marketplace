@@ -24,7 +24,7 @@ async function getShiprocketToken() {
   const data = await res.json();
 
   if (!data?.token) {
-    console.error("SHIPROCKET AUTH ERROR:", data);
+    console.error("Shiprocket authentication failed");
     throw new Error("Shiprocket auth failed");
   }
 
@@ -168,7 +168,7 @@ const payload = {
   const data = await res.json();
 
   if (!data?.shipment_id) {
-    console.error("SHIPROCKET ORDER ERROR:", data);
+    console.error("Shiprocket order creation failed");
     throw new Error(data?.message || "Order creation failed");
   }
 
@@ -219,7 +219,7 @@ export async function assignCourierAndGenerateAWB({ orderId, courier_id }) {
  const awbPayload = data?.response?.data;
 
 if (!awbPayload?.awb_code) {
-  console.error("[SHIPROCKET][AWB ERROR]", data);
+  console.error("Shiprocket AWB assignment failed");
   throw new Error("AWB generation failed");
 }
 

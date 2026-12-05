@@ -44,17 +44,12 @@ export async function getAwbForOrder(orderId) {
     data?.response?.data?.awb_code ||
     null;
 
-  if (!awb && data?.response?.data?.awb_assign_error) {
-    const match = data.response.data.awb_assign_error.match(/\b\d{10,}\b/);
-    if (match) {
-      awb = match[0];
-    }
-  }
+
 
   if (!awb) {
     await ref.set(
       {
-        awbError: data,
+        awbError: "Carrier assignment failed",
         status: "awb_failed",
         updatedAt: new Date(),
       },
